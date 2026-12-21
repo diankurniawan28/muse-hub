@@ -13,3 +13,8 @@ Dibangun dengan Kotlin + Jetpack Compose. Spesifikasi lengkap: [docs/spesifikasi
 ```
 
 APK ada di `app/build/outputs/apk/debug/`.
+
+## Perbaikan
+
+- Fix: crash saat simpan sesi (IV AndroidKeyStore)
+- Fix: force close saat tambah akun (22 Des)
