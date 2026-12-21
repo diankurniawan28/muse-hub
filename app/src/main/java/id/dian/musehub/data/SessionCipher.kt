@@ -3,7 +3,6 @@ package id.dian.musehub.data
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -16,9 +15,10 @@ interface SessionCipher {
 
 class AesGcmCipher(private val key: SecretKey) : SessionCipher {
     override fun encrypt(plain: ByteArray): ByteArray {
-        val iv = ByteArray(IV_SIZE).also { SecureRandom().nextBytes(it) }
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+        // Biarkan KeyStore yang membuat IV: init tanpa GCMParameterSpec.
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val iv = cipher.iv
         return iv + cipher.doFinal(plain)
     }
 
