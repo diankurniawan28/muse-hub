@@ -4,4 +4,12 @@ Satu app Android untuk menampung semua akun muse.ai milik Dian tanpa log out-log
 
 Dibangun dengan Kotlin + Jetpack Compose. Spesifikasi lengkap: [docs/spesifikasi-muse-hub.md](docs/spesifikasi-muse-hub.md).
 
-**Status:** M3 (orkestrator: antrian tugas, distribusi akun, konfirmasi per kirim).
+**Status:** M4 (kuota manual, status sesi, hardening) - spesifikasi v0.1 lengkap.
+
+## Build
+
+```bash
+./gradlew assembleDebug
+```
+
+APK ada di `app/build/outputs/apk/debug/`.
