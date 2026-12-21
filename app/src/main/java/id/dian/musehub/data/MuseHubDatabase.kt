@@ -5,10 +5,11 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [AccountEntity::class, ConversationEntity::class], version = 2, exportSchema = false)
+@Database(entities = [AccountEntity::class, ConversationEntity::class, TaskEntity::class], version = 3, exportSchema = false)
 abstract class MuseHubDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun conversationDao(): ConversationDao
+    abstract fun taskDao(): TaskDao
 
     companion object {
         @Volatile
