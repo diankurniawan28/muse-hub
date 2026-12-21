@@ -40,6 +40,11 @@ class SessionCookieStore(
     }
 
     @Synchronized
+    fun clearAllSessions() {
+        directory.listFiles { file -> file.name.startsWith(FILE_PREFIX) }?.forEach { it.delete() }
+    }
+
+    @Synchronized
     fun accountIds(): List<Long> =
         directory.listFiles { file -> file.name.startsWith(FILE_PREFIX) }
             ?.mapNotNull { it.name.removePrefix(FILE_PREFIX).removeSuffix(FILE_SUFFIX).toLongOrNull() }

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +41,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.dian.musehub.data.Account
+import id.dian.musehub.data.SessionExpiry
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,14 +49,26 @@ fun AccountListScreen(
     onAddAccount: () -> Unit,
     onOpenAccount: (Long) -> Unit,
     onOpenHistory: (Long) -> Unit,
+    onReloginAccount: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: AccountListViewModel = viewModel()
 ) {
     val accounts by viewModel.accounts.collectAsState()
     var renameTarget by remember { mutableStateOf<Account?>(null) }
     var deleteTarget by remember { mutableStateOf<Account?>(null) }
+    var quotaTarget by remember { mutableStateOf<Account?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Muse Hub") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("Muse Hub") },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Pengaturan")
+                    }
+                }
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -70,10 +85,13 @@ fun AccountListScreen(
                 AccountItems(
                     accounts = accounts,
                     modifier = Modifier.weight(1f),
+                    hasSession = { viewModel.hasSession(it) },
                     onOpen = onOpenAccount,
                     onOpenHistory = onOpenHistory,
+                    onRelogin = onReloginAccount,
                     onRename = { renameTarget = it },
-                    onDelete = { deleteTarget = it }
+                    onDelete = { deleteTarget = it },
+                    onEditQuota = { quotaTarget = it }
                 )
             }
             Button(
@@ -92,6 +110,17 @@ fun AccountListScreen(
             onConfirm = { newLabel ->
                 viewModel.rename(account.id, newLabel)
                 renameTarget = null
+            }
+        )
+    }
+
+    quotaTarget?.let { account ->
+        QuotaDialog(
+            current = account.quotaNote,
+            onDismiss = { quotaTarget = null },
+            onConfirm = { note ->
+                viewModel.setQuotaNote(account.id, note)
+                quotaTarget = null
             }
         )
     }
@@ -136,21 +165,40 @@ private fun EmptyAccountList(modifier: Modifier = Modifier, onAddAccount: () -> 
 private fun AccountItems(
     accounts: List<Account>,
     modifier: Modifier = Modifier,
+    hasSession: (Long) -> Boolean,
     onOpen: (Long) -> Unit,
     onOpenHistory: (Long) -> Unit,
+    onRelogin: (Long) -> Unit,
     onRename: (Account) -> Unit,
-    onDelete: (Account) -> Unit
+    onDelete: (Account) -> Unit,
+    onEditQuota: (Account) -> Unit
 ) {
     LazyColumn(modifier = modifier) {
         items(accounts, key = { it.id }) { account ->
+            val expired = SessionExpiry.isExpired(account.lastActiveAt)
+            val sessionOk = hasSession(account.id) && !expired
             ListItem(
                 headlineContent = { Text(account.label) },
                 supportingContent = {
-                    Text("Terakhir aktif: ${java.text.SimpleDateFormat("dd MMM yyyy HH:mm", java.util.Locale.getDefault()).format(account.lastActiveAt)}")
+                    Column {
+                        Text("Terakhir aktif: ${java.text.SimpleDateFormat("dd MMM yyyy HH:mm", java.util.Locale.getDefault()).format(account.lastActiveAt)}")
+                        Text(
+                            if (sessionOk) "Sesi aktif" else "Perlu login ulang",
+                            color = if (sessionOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                        if (account.quotaNote.isNotBlank()) {
+                            Text("Kuota: ${account.quotaNote}")
+                        }
+                    }
                 },
-                modifier = Modifier.fillMaxWidth().clickableRow { onOpen(account.id) },
+                modifier = Modifier.fillMaxWidth().clickableRow {
+                    if (sessionOk) onOpen(account.id) else onRelogin(account.id)
+                },
                 trailingContent = {
                     Row {
+                        IconButton(onClick = { onEditQuota(account) }) {
+                            Icon(Icons.Filled.Info, contentDescription = "Kuota")
+                        }
                         IconButton(onClick = { onOpenHistory(account.id) }) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Riwayat")
                         }
@@ -169,6 +217,34 @@ private fun AccountItems(
 
 private fun Modifier.clickableRow(onClick: () -> Unit): Modifier =
     this.then(Modifier.composed { clickable(onClick = onClick) })
+
+@Composable
+private fun QuotaDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Catatan kuota") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Sisa kuota, mis. 3/10 atau habis") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text.trim()) }) { Text("Simpan") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
 
 @Composable
 private fun RenameDialog(

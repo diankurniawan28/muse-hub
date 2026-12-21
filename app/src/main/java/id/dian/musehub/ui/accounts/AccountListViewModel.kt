@@ -10,6 +10,7 @@ import id.dian.musehub.data.SessionCookieStore
 import id.dian.musehub.data.AndroidKeystoreCipher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -31,6 +32,19 @@ class AccountListViewModel(application: Application) : AndroidViewModel(applicat
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
     )
+
+    fun hasSession(id: Long): Boolean = cookieStore.accountIds().contains(id)
+
+    fun setQuotaNote(id: Long, note: String) {
+        viewModelScope.launch { repository.setQuotaNote(id, note) }
+    }
+
+    fun clearAllData() {
+        viewModelScope.launch {
+            cookieStore.clearAllSessions()
+            MuseHubDatabase.get(getApplication()).clearAllTables()
+        }
+    }
 
     fun rename(id: Long, label: String) {
         viewModelScope.launch { repository.rename(id, label) }

@@ -27,6 +27,7 @@ import id.dian.musehub.ui.tasks.taskDetailFactory
 import id.dian.musehub.ui.tasks.TaskListScreen
 import id.dian.musehub.ui.tasks.TaskDetailViewModel
 import id.dian.musehub.ui.tasks.TaskWebViewScreen
+import id.dian.musehub.ui.settings.SettingsScreen
 import id.dian.musehub.ui.theme.MuseHubTheme
 import id.dian.musehub.ui.webview.WebViewScreen
 import id.dian.musehub.ui.webview.WebViewViewModel
@@ -39,12 +40,14 @@ object Routes {
     const val TASKS = "tasks"
     const val TASK_DETAIL = "task/{taskId}"
     const val TASK_WEBVIEW = "task/{taskId}/webview"
+    const val RELOGIN = "relogin/{accountId}"
+    const val SETTINGS = "settings"
     fun webviewAccount(accountId: Long) = "webview/account/$accountId"
     fun history(accountId: Long) = "history/$accountId"
     fun taskDetail(taskId: Long) = "task/$taskId"
     fun taskWebview(taskId: Long) = "task/$taskId/webview"
+    fun relogin(accountId: Long) = "relogin/$accountId"
 }
-
 @Composable
 fun MuseHubApp() {
     val navController = rememberNavController()
@@ -78,13 +81,29 @@ fun MuseHubApp() {
                 AccountListScreen(
                     onAddAccount = { navController.navigate(Routes.WEBVIEW_ADD) },
                     onOpenAccount = { id -> navController.navigate(Routes.webviewAccount(id)) },
-                    onOpenHistory = { id -> navController.navigate(Routes.history(id)) }
+                    onOpenHistory = { id -> navController.navigate(Routes.history(id)) },
+                    onReloginAccount = { id -> navController.navigate(Routes.relogin(id)) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
             composable(Routes.WEBVIEW_ADD) {
                 WebViewScreen(
                     mode = WebViewViewModel.Mode.ADD,
                     accountId = null,
+                    onBack = { navController.popBackStack() },
+                    onLoginSuccess = {
+                        navController.popBackStack(Routes.ACCOUNTS, false)
+                    }
+                )
+            }
+            composable(
+                route = Routes.RELOGIN,
+                arguments = listOf(navArgument("accountId") { type = NavType.LongType })
+            ) { entry ->
+                val accountId = entry.arguments?.getLong("accountId") ?: WebViewViewModel.NO_ACCOUNT
+                WebViewScreen(
+                    mode = WebViewViewModel.Mode.RELOGIN,
+                    accountId = accountId,
                     onBack = { navController.popBackStack() },
                     onLoginSuccess = {
                         navController.popBackStack(Routes.ACCOUNTS, false)
@@ -152,6 +171,9 @@ fun MuseHubApp() {
                         onMarkSent = { vm.markSent() }
                     )
                 }
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(onBack = { navController.popBackStack() })
             }
         }
     }

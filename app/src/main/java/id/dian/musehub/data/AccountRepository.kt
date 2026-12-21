@@ -43,6 +43,10 @@ class AccountRepository(
         dao.getById(id)?.let { dao.update(it.copy(label = label)) }
     }
 
+    suspend fun setQuotaNote(id: Long, note: String) {
+        dao.getById(id)?.let { dao.update(it.copy(quotaNote = note.trim())) }
+    }
+
     suspend fun touch(id: Long) = dao.touch(id, System.currentTimeMillis())
 
     suspend fun delete(id: Long) {

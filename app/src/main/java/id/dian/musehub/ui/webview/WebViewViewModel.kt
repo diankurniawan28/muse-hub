@@ -47,6 +47,14 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
                 cookieManager.setAcceptCookie(true)
                 cookieManager.setAcceptThirdPartyCookies(null, true)
             }
+            Mode.RELOGIN -> {
+                // Login ulang untuk akun yang sudah ada: cookie browser dibuang,
+                // file sesi lama akan ditimpa saat login baru terdeteksi.
+                activeAccountId = accountId
+                clearBrowserCookies(keepAccount = true)
+                cookieManager.setAcceptCookie(true)
+                cookieManager.setAcceptThirdPartyCookies(null, true)
+            }
             Mode.SWITCH -> accountId?.let { restoreSession(it) }
         }
     }
@@ -118,7 +126,7 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
         cookieManager.flush()
     }
 
-    private fun clearBrowserCookies() {
+    private fun clearBrowserCookies(keepAccount: Boolean = false) {
         val manager = cookieManager
         for (domain in WebDomains.COOKIE_DOMAINS + WebDomains.META_LOGIN_DOMAINS) {
             manager.setCookie("https://$domain", "")
@@ -127,7 +135,7 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
         manager.removeSessionCookies(null)
         manager.removeAllCookies(null)
         manager.flush()
-        activeAccountId = null
+        if (!keepAccount) activeAccountId = null
     }
 
     private fun saveConversationMetadata(url: String, title: String?) {
@@ -164,7 +172,7 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
         return "Akun ${count + 1}"
     }
 
-    enum class Mode { ADD, SWITCH }
+    enum class Mode { ADD, SWITCH, RELOGIN }
 
     companion object {
         const val NO_ACCOUNT = -1L

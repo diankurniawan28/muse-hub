@@ -60,10 +60,16 @@ class TaskRepository(private val dao: TaskDao) {
 /**
  * Pemilihan akun untuk tugas otomatis: akun dengan lastActiveAt paling lama
  * (least-recently-used) di antara akun yang sesinya masih tersimpan.
+ * Akun dengan catatan kuota habis (mis. "habis", "0", "0/10") dikecualikan.
  */
 object AccountPicker {
 
+    private val exhaustedPattern = Regex("""^\s*(habis|0+(/\d+)?|limit)\s*$""", RegexOption.IGNORE_CASE)
+
+    fun isExhausted(quotaNote: String): Boolean = quotaNote.isNotBlank() && exhaustedPattern.matches(quotaNote.trim())
+
     fun pickLru(accounts: List<Account>, sessionAccountIds: Set<Long>): Account? =
         accounts.filter { sessionAccountIds.contains(it.id) }
+            .filter { !isExhausted(it.quotaNote) }
             .minByOrNull { it.lastActiveAt }
 }
