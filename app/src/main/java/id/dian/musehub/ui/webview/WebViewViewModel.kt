@@ -45,7 +45,6 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
             Mode.ADD -> {
                 clearBrowserCookies()
                 cookieManager.setAcceptCookie(true)
-                cookieManager.setAcceptThirdPartyCookies(null, true)
             }
             Mode.RELOGIN -> {
                 // Login ulang untuk akun yang sudah ada: cookie browser dibuang,
@@ -53,7 +52,6 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
                 activeAccountId = accountId
                 clearBrowserCookies(keepAccount = true)
                 cookieManager.setAcceptCookie(true)
-                cookieManager.setAcceptThirdPartyCookies(null, true)
             }
             Mode.SWITCH -> accountId?.let { restoreSession(it) }
         }
