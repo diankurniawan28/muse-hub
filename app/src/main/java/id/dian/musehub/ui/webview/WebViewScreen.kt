@@ -77,7 +77,7 @@ fun WebViewScreen(
 
                         override fun onPageFinished(view: WebView, url: String) {
                             super.onPageFinished(view, url)
-                            viewModel.onPageFinished(url)
+                            viewModel.onPageFinished(url, view.title)
                         }
                     }
                     loadUrl(WebDomains.MUSE_URL)

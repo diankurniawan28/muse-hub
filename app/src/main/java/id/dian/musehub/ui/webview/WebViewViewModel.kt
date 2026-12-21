@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.dian.musehub.data.Account
 import id.dian.musehub.data.AccountRepository
+import id.dian.musehub.data.ConversationRepository
 import id.dian.musehub.data.MuseHubDatabase
 import id.dian.musehub.data.SessionCookieStore
 import id.dian.musehub.data.WebDomains
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.net.URI
 
 class WebViewViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -26,7 +28,11 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
     )
     private val repository = AccountRepository(
         dao = MuseHubDatabase.get(application).accountDao(),
-        cookieStore = cookieStore
+        cookieStore = cookieStore,
+        conversationDao = MuseHubDatabase.get(application).conversationDao()
+    )
+    private val conversationRepository = ConversationRepository(
+        dao = MuseHubDatabase.get(application).conversationDao()
     )
 
     private val _loginDetected = MutableStateFlow<Long?>(null)
@@ -47,26 +53,26 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
 
     fun onPageStarted(url: String) = Unit
 
-    fun onPageFinished(url: String) {
-        if (!url.contains(WebDomains.MUSE)) return
-        val cookies = cookieManager.getCookie(url) ?: return
-        val hasSession = cookies.split(";").any {
-            it.trim().startsWith("${WebDomains.SESSION_COOKIE}=")
-        }
-        if (!hasSession) return
-
-        if (activeAccountId != null) {
-            persistActiveSession()
-            return
-        }
-        if (_loginDetected.value == null) {
-            viewModelScope.launch {
-                val account = repository.add(label = defaultLabel())
-                persistCookies(account.id)
-                repository.touch(account.id)
-                _loginDetected.value = account.id
+    fun onPageFinished(url: String, title: String?) {
+        if (url.contains(WebDomains.MUSE)) {
+            val cookies = cookieManager.getCookie(url)
+            val hasSession = cookies?.split(";")?.any {
+                it.trim().startsWith("${WebDomains.SESSION_COOKIE}=")
+            } == true
+            if (hasSession) {
+                if (activeAccountId != null) {
+                    persistActiveSession()
+                } else if (_loginDetected.value == null) {
+                    viewModelScope.launch {
+                        val account = repository.add(label = defaultLabel())
+                        persistCookies(account.id)
+                        repository.touch(account.id)
+                        _loginDetected.value = account.id
+                    }
+                }
             }
         }
+        saveConversationMetadata(url, title)
     }
 
     fun onBackFromWebView() {
@@ -122,6 +128,35 @@ class WebViewViewModel(application: Application) : AndroidViewModel(application)
         manager.removeAllCookies(null)
         manager.flush()
         activeAccountId = null
+    }
+
+    private fun saveConversationMetadata(url: String, title: String?) {
+        val conversationId = conversationIdFromUrl(url) ?: return
+        val account = activeAccountId ?: return
+        val cleanedTitle = title?.trim().orEmpty().ifEmpty { "Percakapan" }
+        viewModelScope.launch {
+            conversationRepository.upsert(
+                id.dian.musehub.data.Conversation(
+                    id = conversationId,
+                    accountId = account,
+                    title = cleanedTitle.take(200),
+                    url = url,
+                    lastMessageAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private fun conversationIdFromUrl(url: String): String? {
+        return try {
+            val path = URI(url).path ?: return null
+            val segments = path.split("/").filter { it.isNotBlank() }
+            val index = segments.indexOfFirst { it.equals("chat", ignoreCase = true) || it.equals("c", ignoreCase = true) }
+            val id = if (index >= 0 && index + 1 < segments.size) segments[index + 1] else null
+            if (id.isNullOrBlank()) null else id
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun defaultLabel(): String {

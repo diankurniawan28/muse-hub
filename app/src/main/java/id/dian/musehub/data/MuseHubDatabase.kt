@@ -5,9 +5,10 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [AccountEntity::class], version = 1, exportSchema = false)
+@Database(entities = [AccountEntity::class, ConversationEntity::class], version = 2, exportSchema = false)
 abstract class MuseHubDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
+    abstract fun conversationDao(): ConversationDao
 
     companion object {
         @Volatile
@@ -19,7 +20,7 @@ abstract class MuseHubDatabase : RoomDatabase() {
                     context.applicationContext,
                     MuseHubDatabase::class.java,
                     "musehub.db"
-                ).build().also { instance = it }
+                ).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

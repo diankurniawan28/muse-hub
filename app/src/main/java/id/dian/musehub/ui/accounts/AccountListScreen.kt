@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -44,6 +45,7 @@ import id.dian.musehub.data.Account
 fun AccountListScreen(
     onAddAccount: () -> Unit,
     onOpenAccount: (Long) -> Unit,
+    onOpenHistory: (Long) -> Unit,
     viewModel: AccountListViewModel = viewModel()
 ) {
     val accounts by viewModel.accounts.collectAsState()
@@ -69,6 +71,7 @@ fun AccountListScreen(
                     accounts = accounts,
                     modifier = Modifier.weight(1f),
                     onOpen = onOpenAccount,
+                    onOpenHistory = onOpenHistory,
                     onRename = { renameTarget = it },
                     onDelete = { deleteTarget = it }
                 )
@@ -134,6 +137,7 @@ private fun AccountItems(
     accounts: List<Account>,
     modifier: Modifier = Modifier,
     onOpen: (Long) -> Unit,
+    onOpenHistory: (Long) -> Unit,
     onRename: (Account) -> Unit,
     onDelete: (Account) -> Unit
 ) {
@@ -147,6 +151,9 @@ private fun AccountItems(
                 modifier = Modifier.fillMaxWidth().clickableRow { onOpen(account.id) },
                 trailingContent = {
                     Row {
+                        IconButton(onClick = { onOpenHistory(account.id) }) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Riwayat")
+                        }
                         IconButton(onClick = { onRename(account) }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Ganti nama")
                         }

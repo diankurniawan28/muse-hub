@@ -22,7 +22,8 @@ class AccountListViewModel(application: Application) : AndroidViewModel(applicat
     )
     private val repository = AccountRepository(
         dao = MuseHubDatabase.get(application).accountDao(),
-        cookieStore = cookieStore
+        cookieStore = cookieStore,
+        conversationDao = MuseHubDatabase.get(application).conversationDao()
     )
 
     val accounts: StateFlow<List<Account>> = repository.observeAccounts().stateIn(
