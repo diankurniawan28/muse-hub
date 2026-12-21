@@ -1,6 +1,9 @@
 package id.dian.musehub.ui.webview
 
-import androidx.compose.foundation.layout.Column
+import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -12,42 +15,81 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import androidx.lifecycle.viewmodel.compose.viewModel
+import id.dian.musehub.data.WebDomains
 
-/**
- * M0: placeholder WebView ke muse.ai. M1: kunci awal: cookie disimpan sebelum
- * pindah akun, domain muse.ai dihapus dulu, lalu cookie akun tujuan di-restore.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WebViewScreen(onBack: () -> Unit) {
+fun WebViewScreen(
+    mode: WebViewViewModel.Mode,
+    accountId: Long?,
+    onBack: () -> Unit,
+    onLoginSuccess: (Long) -> Unit,
+    viewModel: WebViewViewModel = viewModel()
+) {
+    val loginDetected by viewModel.loginDetected.collectAsState()
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    LaunchedEffect(mode, accountId) {
+        viewModel.start(mode, accountId)
+    }
+
+    LaunchedEffect(loginDetected) {
+        loginDetected?.let { onLoginSuccess(it) }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Login muse.ai") },
+                title = { Text(if (mode == WebViewViewModel.Mode.ADD) "Login muse.ai" else "Muse.ai") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        viewModel.onBackFromWebView()
+                        onBack
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
                     }
                 }
             )
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        webViewClient = WebViewClient()
-                        loadUrl("https://muse.ai")
+        AndroidView(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                            super.onPageStarted(view, url, favicon)
+                            viewModel.onPageStarted(url)
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String) {
+                            super.onPageFinished(view, url)
+                            viewModel.onPageFinished(url)
+                        }
                     }
+                    loadUrl(WebDomains.MUSE_URL)
+                    webView = this
                 }
-            )
-        }
+            },
+            update = { view -> webView = view },
+            onRelease = { view ->
+                viewModel.onBackFromWebView()
+                view.stopLoading()
+                view.destroy()
+            }
+        )
     }
 }

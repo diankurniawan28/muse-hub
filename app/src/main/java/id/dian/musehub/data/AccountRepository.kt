@@ -1,8 +1,7 @@
 package id.dian.musehub.data
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 data class Account(
     val id: Long,
@@ -12,27 +11,29 @@ data class Account(
     val quotaNote: String = ""
 )
 
-/**
- * M0: stub in-memory. M1: diganti Room.
- */
-class AccountRepository {
-    private val _accounts = MutableStateFlow<List<Account>>(emptyList())
-    val accounts: StateFlow<List<Account>> = _accounts.asStateFlow()
+fun AccountEntity.toModel() = Account(id, label, createdAt, lastActiveAt, quotaNote)
 
-    fun add(label: String): Account {
-        val account = Account(
-            id = (_accounts.value.maxOfOrNull { it.id } ?: 0) + 1,
-            label = label,
-            createdAt = System.currentTimeMillis(),
-            lastActiveAt = System.currentTimeMillis()
-        )
-        _accounts.value = _accounts.value + account
-        return account
+class AccountRepository(private val dao: AccountDao, private val cookieStore: SessionCookieStore) {
+
+    fun observeAccounts(): Flow<List<Account>> = dao.observeAll().map { list -> list.map { it.toModel() } }
+
+    suspend fun get(id: Long): Account? = dao.getById(id)?.toModel()
+
+    suspend fun add(label: String): Account {
+        val now = System.currentTimeMillis()
+        val entity = AccountEntity(label = label, createdAt = now, lastActiveAt = now)
+        val id = dao.insert(entity)
+        return entity.copy(id = id).toModel()
     }
 
-    fun touch(accountId: Long) {
-        _accounts.value = _accounts.value.map {
-            if (it.id == accountId) it.copy(lastActiveAt = System.currentTimeMillis()) else it
-        }
+    suspend fun rename(id: Long, label: String) {
+        dao.getById(id)?.let { dao.update(it.copy(label = label)) }
+    }
+
+    suspend fun touch(id: Long) = dao.touch(id, System.currentTimeMillis())
+
+    suspend fun delete(id: Long) {
+        cookieStore.delete(id)
+        dao.deleteById(id)
     }
 }
