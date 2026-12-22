@@ -42,8 +42,8 @@ import id.dian.musehub.data.WebDomains
 @Composable
 fun TaskWebViewScreen(
     taskId: Long,
-    accountId: Long,
-    prompt: String,
+    accountId: Long?,
+    prompt: String?,
     onBack: () -> Unit,
     onMarkSent: () -> Unit
 ) {
@@ -52,6 +52,7 @@ fun TaskWebViewScreen(
     var pasted by remember { mutableStateOf(false) }
 
     LaunchedEffect(accountId) {
+        if (accountId == null) return@LaunchedEffect
         // Sesi dipulihkan langsung lewat SessionCookieStore + CookieManager (sama seperti M1).
         val cookieManager = CookieManager.getInstance()
         val store = id.dian.musehub.data.SessionCookieStore(
@@ -69,19 +70,21 @@ fun TaskWebViewScreen(
         cookieManager.flush()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(prompt) {
+        if (prompt == null) return@LaunchedEffect
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("prompt", prompt))
     }
 
     fun pasteIntoFocusedInput() {
+        val text = prompt ?: return
         val js = """
             (function() {
                 var el = document.activeElement;
                 if (!el) return 'no-focus';
                 if (el.isContentEditable) {
                     el.focus();
-                    document.execCommand('insertText', false, ${jsString(prompt)});
+                    document.execCommand('insertText', false, ${jsString(text)});
                     return 'ok';
                 }
                 if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
@@ -91,7 +94,7 @@ fun TaskWebViewScreen(
                             : window.HTMLInputElement.prototype,
                         'value'
                     ).set;
-                    setter.call(el, ${jsString(prompt)});
+                    setter.call(el, ${jsString(text)});
                     el.dispatchEvent(new Event('input', { bubbles: true }));
                     return 'ok';
                 }
@@ -131,33 +134,43 @@ fun TaskWebViewScreen(
             }
         }
     ) { padding ->
-        AndroidView(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                            super.onPageStarted(view, url, favicon)
-                        }
-
-                        override fun onPageFinished(view: WebView, url: String) {
-                            super.onPageFinished(view, url)
-                        }
-                    }
-                    loadUrl(WebDomains.MUSE_URL)
-                    webView = this
-                }
-            },
-            update = { view -> webView = view },
-            onRelease = { view ->
-                view.stopLoading()
-                view.destroy()
+        if (accountId == null || prompt == null) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+            ) {
+                Text("Akun tugas belum ditentukan")
             }
-        )
+        } else {
+            AndroidView(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                                super.onPageStarted(view, url, favicon)
+                            }
+
+                            override fun onPageFinished(view: WebView, url: String) {
+                                super.onPageFinished(view, url)
+                            }
+                        }
+                        loadUrl(WebDomains.MUSE_URL)
+                        webView = this
+                    }
+                },
+                update = { view -> webView = view },
+                onRelease = { view ->
+                    view.stopLoading()
+                    view.destroy()
+                }
+            )
+        }
     }
 }
 

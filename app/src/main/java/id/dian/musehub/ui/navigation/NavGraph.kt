@@ -148,7 +148,7 @@ fun MuseHubApp() {
                 TaskDetailScreen(
                     taskId = taskId,
                     onBack = { navController.popBackStack() },
-                    onOpenInWebView = { _, id -> navController.navigate(Routes.taskWebview(id)) }
+                    onOpenInWebView = { taskId, _ -> navController.navigate(Routes.taskWebview(taskId)) }
                 )
             }
             composable(
@@ -161,16 +161,13 @@ fun MuseHubApp() {
                     factory = taskDetailFactory(taskId)
                 )
                 val task by vm.task.collectAsState()
-                val currentTask = task
-                if (currentTask != null && currentTask.targetAccountId != null) {
-                    TaskWebViewScreen(
-                        taskId = taskId,
-                        accountId = currentTask.targetAccountId,
-                        prompt = currentTask.prompt,
-                        onBack = { navController.popBackStack() },
-                        onMarkSent = { vm.markSent() }
-                    )
-                }
+                TaskWebViewScreen(
+                    taskId = taskId,
+                    accountId = task?.targetAccountId,
+                    prompt = task?.prompt,
+                    onBack = { navController.popBackStack() },
+                    onMarkSent = { vm.markSent() }
+                )
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onBack = { navController.popBackStack() })
