@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import id.dian.musehub.data.MuseHubDatabase
 import id.dian.musehub.data.SessionCookieStore
 import id.dian.musehub.data.AndroidKeystoreCipher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -18,8 +20,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun clearAllData() {
         viewModelScope.launch {
-            cookieStore.clearAllSessions()
-            MuseHubDatabase.get(getApplication()).clearAllTables()
+            withContext(Dispatchers.IO) {
+                cookieStore.clearAllSessions()
+                MuseHubDatabase.get(getApplication()).clearAllTables()
+            }
         }
     }
 }
