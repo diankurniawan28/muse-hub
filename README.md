@@ -18,3 +18,4 @@ APK ada di `app/build/outputs/apk/debug/`.
 
 - Fix: crash saat simpan sesi (IV AndroidKeyStore)
 - Fix: force close saat tambah akun (22 Des)
+- Fix: crash hapus semua data + layar blank buka tugas di WebView
